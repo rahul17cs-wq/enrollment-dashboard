@@ -1,0 +1,104 @@
+﻿@model EnrollmentSystem.Models.EnrollmentDashboardViewModel
+
+@{
+    ViewData["Title"] = "Enrollment Dashboard";
+}
+
+<h1>Enrollment Dashboard</h1>
+
+@if (!ViewData.ModelState.IsValid)
+{
+    <div class="alert alert-danger">
+        @foreach (var error in ViewData.ModelState.Values.SelectMany(v => v.Errors))
+        {
+            <p>@error.ErrorMessage</p>
+        }
+    </div>
+}
+
+<!-- Summary Statistics -->
+<div class="row mb-4">
+    <div class="col-md-3">
+        <div class="card text-center">
+            <div class="card-body">
+                <h5>Total</h5>
+                <p class="fs-3">@Model.Summary.TotalEnrollments</p>
+            </div>
+        </div>
+    </div>
+    <div class="col-md-3">
+        <div class="card text-center">
+            <div class="card-body">
+                <h5>Active</h5>
+                <p class="fs-3">@Model.Summary.ActiveEnrollments</p>
+            </div>
+        </div>
+    </div>
+    <div class="col-md-3">
+        <div class="card text-center">
+            <div class="card-body">
+                <h5>Completed</h5>
+                <p class="fs-3">@Model.Summary.CompletedEnrollments</p>
+            </div>
+        </div>
+    </div>
+    <div class="col-md-3">
+        <div class="card text-center">
+            <div class="card-body">
+                <h5>Withdrawn</h5>
+                <p class="fs-3">@Model.Summary.WithdrawnEnrollments</p>
+            </div>
+        </div>
+    </div>
+</div>
+
+<!-- Filter Form -->
+<form method="get" asp-action="Index" class="row g-3 mb-4">
+    <div class="col-md-3">
+        <label>Start Date</label>
+        <input type="date" name="startDate" class="form-control" value="@Model.StartDate?.ToString("yyyy-MM-dd")" />
+    </div>
+    <div class="col-md-3">
+        <label>End Date</label>
+        <input type="date" name="endDate" class="form-control" value="@Model.EndDate?.ToString("yyyy-MM-dd")" />
+    </div>
+    <div class="col-md-3">
+        <label>Status</label>
+        <select name="status" class="form-control">
+            <option value="">All</option>
+            <option value="Active" selected="@(Model.Status == "Active")">Active</option>
+            <option value="Completed" selected="@(Model.Status == "Completed")">Completed</option>
+            <option value="Withdrawn" selected="@(Model.Status == "Withdrawn")">Withdrawn</option>
+        </select>
+    </div>
+    <div class="col-md-3 d-flex align-items-end">
+        <button type="submit" class="btn btn-primary">Filter</button>
+    </div>
+</form>
+
+<!-- Enrollments Table -->
+<table class="table table-striped">
+    <thead>
+        <tr>
+            <th>Participant</th>
+            <th>Program</th>
+            <th>Enrollment Date</th>
+            <th>Status</th>
+            <th>Action</th>
+        </tr>
+    </thead>
+    <tbody>
+        @foreach (var enrollment in Model.Enrollments)
+        {
+            <tr>
+                <td>@enrollment.FirstName @enrollment.LastName</td>
+                <td>@enrollment.ProgramName</td>
+                <td>@enrollment.EnrollmentDate.ToShortDateString()</td>
+                <td>@enrollment.Status</td>
+                <td>
+                    <a asp-action="Details" asp-route-id="@enrollment.EnrollmentID" class="btn btn-sm btn-outline-primary">View</a>
+                </td>
+            </tr>
+        }
+    </tbody>
+</table>
