@@ -130,6 +130,26 @@ The search just returns every matching row with `.ToList()`, with no limit. A br
 
 ---
 
+## Query Optimization & Indexing
+
+The provided `database-schema.sql` includes several indexes, which directly support the query patterns used by `sp_GetEnrollments` and `sp_GetEnrollmentSummary`:
+
+| Index | Supports |
+|---|---|
+| `IX_Enrollments_EnrollmentDate` (on `EnrollmentDate DESC`) | The `WHERE @StartDate/@EndDate` filtering and `ORDER BY EnrollmentDate DESC` in `sp_GetEnrollments` — avoids a full table scan/sort when filtering or paging by date. |
+| `IX_Enrollments_Status` (includes `ParticipantID`, `ProgramID`, `EnrollmentDate`) | The `@Status` filter in `sp_GetEnrollments`. Because `ParticipantID`/`ProgramID`/`EnrollmentDate` are included columns, SQL Server can satisfy a status-filtered query straight from the index without going back to the base table (a "covering index"). |
+| `IX_Participants_Name` (on `LastName, FirstName`) | Future name-based lookups/search on participants. |
+| `IX_Participants_Active` (filtered, `WHERE Active = 1`) | Queries that only care about active participants — the filtered index keeps it small and fast since it excludes inactive rows entirely. |
+
+**Other optimization choices made in this app:**
+- **Pagination** in `sp_GetEnrollments` uses `OFFSET ... FETCH NEXT ... ROWS ONLY`, so the database only returns the page actually requested instead of the entire result set — kept consistent through the Business layer's page-size cap (1–100) so a client can't request an unbounded number of rows.
+- **`COUNT(*) OVER()`** is used in `sp_GetEnrollments` to get the total row count in the same query as the page of results, avoiding a second round-trip/query just to know how many total records exist (used to drive the dashboard's summary stats).
+- **`sp_GetEnrollmentSummary`** is a separate, simpler aggregate query (just `COUNT`/`SUM(CASE...)`) rather than being computed in C# after pulling all rows back — pushing the aggregation down to the database is faster and avoids transferring unnecessary data over the wire.
+
+**What I'd check with more time:** I'd want to look at the actual execution plans (e.g., via `SET STATISTICS IO ON` or SSMS's "Display Estimated Execution Plan") on `sp_GetEnrollments` with realistic data volumes, to confirm the indexes above are actually being chosen by the query optimizer rather than just being present.
+
+**What I actually checked:** I ran `sp_GetEnrollments` and queried `sys.dm_db_index_usage_stats` afterward to see which indexes SQL Server actually used. With the current sample data (25 rows in `Enrollments`), `IX_Enrollments_EnrollmentDate` showed scans rather than seeks, and `IX_Enrollments_Status` wasn't used at all for this call — the primary keys on `Participants`/`Programs` did get seeked correctly for the joins. This is expected: SQL Server's optimizer reasonably prefers a full scan over an index seek when a table is this small, since scanning 25 rows directly is cheaper than the overhead of using a secondary index. At a realistic production scale (thousands+ rows), these same indexes would be expected to show seeks instead, since the cost of scanning the whole table would outweigh the index overhead.
+
 ## What I'd Improve With More Time
 
 - Add authentication/authorization (e.g., ASP.NET Core Identity) and enforce per-user/role-based access on `Details()`.
